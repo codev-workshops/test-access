@@ -1,0 +1,162 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://codev.devinenterprise.com/schemas/report-snapshot.schema.json",
+  "title": "ReportSnapshot",
+  "description": "Consolidated ACU consumption & productivity snapshot for one reporting period, returned by GET /api/report and cached client-side for drill-down.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "period",
+    "generatedAt",
+    "currency",
+    "enterprise",
+    "organizations",
+    "users",
+    "memberships",
+    "dataQuality"
+  ],
+  "properties": {
+    "period": { "$ref": "#/$defs/reportingPeriod" },
+    "generatedAt": { "type": "string", "format": "date-time" },
+    "currency": {
+      "description": "Currency code when an ACU-to-currency rate is configured; null disables cost display.",
+      "type": ["string", "null"]
+    },
+    "enterprise": { "$ref": "#/$defs/enterprise" },
+    "organizations": { "type": "array", "items": { "$ref": "#/$defs/organization" } },
+    "users": { "type": "array", "items": { "$ref": "#/$defs/user" } },
+    "memberships": { "type": "array", "items": { "$ref": "#/$defs/membership" } },
+    "dataQuality": { "$ref": "#/$defs/dataQuality" }
+  },
+  "$defs": {
+    "reportingPeriod": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["from", "to", "preset"],
+      "properties": {
+        "from": { "type": "string", "format": "date" },
+        "to": { "type": "string", "format": "date" },
+        "preset": { "type": "string", "enum": ["7d", "30d", "90d", "custom"] }
+      }
+    },
+    "money": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["amount", "currency"],
+      "properties": {
+        "amount": { "type": "number" },
+        "currency": { "type": "string" }
+      }
+    },
+    "trendPoint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["date", "acu", "cost"],
+      "properties": {
+        "date": { "type": "string", "format": "date" },
+        "acu": { "type": "number", "minimum": 0 },
+        "cost": { "$ref": "#/$defs/money" }
+      }
+    },
+    "metrics": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "acuTotal",
+        "cost",
+        "sessionCount",
+        "activeUserCount",
+        "avgAcuPerSession",
+        "mergedPrCount",
+        "acuPerMergedPr",
+        "trend"
+      ],
+      "properties": {
+        "acuTotal": { "type": "number", "minimum": 0 },
+        "cost": { "$ref": "#/$defs/money" },
+        "sessionCount": { "type": "integer", "minimum": 0 },
+        "activeUserCount": { "type": "integer", "minimum": 0 },
+        "avgAcuPerSession": {
+          "description": "acuTotal / sessionCount; null when sessionCount is 0.",
+          "type": ["number", "null"],
+          "minimum": 0
+        },
+        "mergedPrCount": { "type": "integer", "minimum": 0 },
+        "acuPerMergedPr": {
+          "description": "acuTotal / mergedPrCount; null when mergedPrCount is 0 (rendered as N/A).",
+          "type": ["number", "null"],
+          "minimum": 0
+        },
+        "trend": { "type": "array", "items": { "$ref": "#/$defs/trendPoint" } }
+      }
+    },
+    "enterprise": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "host", "metrics", "organizationCount", "userCount"],
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "host": { "type": "string" },
+        "metrics": { "$ref": "#/$defs/metrics" },
+        "organizationCount": { "type": "integer", "minimum": 0 },
+        "userCount": {
+          "description": "Distinct users; multi-org users counted once (FR-010).",
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "organization": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "metrics", "memberUserIds"],
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "metrics": { "$ref": "#/$defs/metrics" },
+        "memberUserIds": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "user": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "email", "organizationIds", "metricsOrgWide", "metricsByOrg"],
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "email": { "type": ["string", "null"] },
+        "organizationIds": {
+          "description": "All orgs the user belongs to; length > 1 indicates a multi-org user (FR-005).",
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "metricsOrgWide": { "$ref": "#/$defs/metrics" },
+        "metricsByOrg": {
+          "description": "Per-org contribution keyed by orgId; org-wide totals equal the sum of these (SC-005).",
+          "type": "object",
+          "additionalProperties": { "$ref": "#/$defs/metrics" }
+        }
+      }
+    },
+    "membership": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["userId", "orgId"],
+      "properties": {
+        "userId": { "type": "string" },
+        "orgId": { "type": "string" }
+      }
+    },
+    "dataQuality": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["complete", "warnings", "missingResources"],
+      "properties": {
+        "complete": { "type": "boolean" },
+        "warnings": { "type": "array", "items": { "type": "string" } },
+        "missingResources": { "type": "array", "items": { "type": "string" } }
+      }
+    }
+  }
+}
